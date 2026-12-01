@@ -1,0 +1,193 @@
+import AppKit
+import UniformTypeIdentifiers
+
+final class EditorWindowController: NSWindowController, NSWindowDelegate, CanvasViewDelegate, EditorToolbarDelegate {
+    var onClose: (() -> Void)?
+
+    private let capture: CaptureDocument
+    private let canvas: CanvasView
+    private let toolbar = EditorToolbar()
+
+    private static let colorKey = "Editor.colorIndex"
+    private static let sizeKey = "Editor.size"
+    private static let saveDirKey = "Editor.lastSaveDirectory"
+    private static let toolbarHeight: CGFloat = 44
+
+    init(document: CaptureDocument) {
+        self.capture = document
+        self.canvas = CanvasView(document: document)
+
+        let window = NSWindow(contentRect: .zero,
+                              styleMask: [.titled, .closable, .miniaturizable, .resizable],
+                              backing: .buffered, defer: false)
+        window.title = "RapShot — Esc: copy & close   ⌘S: save   ⌘W: discard"
+        window.isReleasedWhenClosed = false
+        window.tabbingMode = .disallowed
+        window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
+        window.minSize = CGSize(width: 640, height: 260)
+        super.init(window: window)
+        window.delegate = self
+
+        // Restore last colour/size; the tool always starts as Arrow.
+        let defaults = UserDefaults.standard
+        let colorIndex = min(max(0, defaults.integer(forKey: Self.colorKey)), Palette.colors.count - 1)
+        canvas.color = Palette.colors[colorIndex]
+        canvas.size = StrokeSize(rawValue: defaults.object(forKey: Self.sizeKey) as? Int ?? 1) ?? .medium
+        canvas.tool = .arrow
+        canvas.delegate = self
+        toolbar.delegate = self
+        toolbar.select(tool: .arrow)
+        toolbar.select(color: canvas.color, size: canvas.size)
+
+        buildLayout(in: window)
+        sizeWindow(window)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    private func buildLayout(in window: NSWindow) {
+        let content = NSView()
+        toolbar.translatesAutoresizingMaskIntoConstraints = false
+        canvas.translatesAutoresizingMaskIntoConstraints = false
+        content.addSubview(toolbar)
+        content.addSubview(canvas)
+        NSLayoutConstraint.activate([
+            toolbar.topAnchor.constraint(equalTo: content.topAnchor),
+            toolbar.leadingAnchor.constraint(equalTo: content.leadingAnchor),
+            toolbar.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+            toolbar.heightAnchor.constraint(equalToConstant: Self.toolbarHeight),
+            canvas.topAnchor.constraint(equalTo: toolbar.bottomAnchor),
+            canvas.leadingAnchor.constraint(equalTo: content.leadingAnchor),
+            canvas.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+            canvas.bottomAnchor.constraint(equalTo: content.bottomAnchor),
+        ])
+        window.contentView = content
+    }
+
+    private func sizeWindow(_ window: NSWindow) {
+        let mouse = NSEvent.mouseLocation
+        let screen = NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main
+        let visible = screen?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1440, height: 900)
+
+        let pad: CGFloat = 32
+        let maxContent = CGSize(width: visible.width * 0.85,
+                                height: visible.height * 0.85 - Self.toolbarHeight - 28)
+        let pt = capture.pointSize
+        let fit = min(1, (maxContent.width - pad) / pt.width, (maxContent.height - pad) / pt.height)
+        let contentSize = CGSize(width: max(window.minSize.width, (pt.width * fit + pad).rounded()),
+                                 height: max(200, (pt.height * fit + pad).rounded()) + Self.toolbarHeight)
+        window.setContentSize(contentSize)
+        let frame = window.frame
+        window.setFrameOrigin(CGPoint(x: visible.midX - frame.width / 2, y: visible.midY - frame.height / 2))
+    }
+
+    func present() {
+        guard let window else { return }
+        NSApp.activate()
+        window.makeKeyAndOrderFront(nil)
+        window.orderFrontRegardless()
+        window.makeFirstResponder(canvas)
+    }
+
+    // MARK: - Copy / save / close
+
+    private func flattened() -> CGImage? {
+        canvas.commitText()
+        return Exporter.flatten(document: capture, annotations: canvas.annotations)
+    }
+
+    private func copyToClipboard() -> Bool {
+        guard let image = flattened() else { NSSound.beep(); return false }
+        return Exporter.copyToClipboard(image, pointSize: capture.pointSize)
+    }
+
+    func canvasRequestsCopyAndClose() {
+        guard copyToClipboard() else { return }
+        window?.close()
+    }
+
+    /// ⌘C (when not editing text): copy and keep the editor open.
+    @objc func copy(_ sender: Any?) {
+        if copyToClipboard() { flashTitle("Copied to clipboard") }
+    }
+
+    @objc func saveDocument(_ sender: Any?) {
+        guard let window, let image = flattened() else { return }
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.png]
+        panel.canCreateDirectories = true
+        panel.nameFieldStringValue = Exporter.defaultFileName(for: capture.capturedAt)
+        if let path = UserDefaults.standard.string(forKey: Self.saveDirKey) {
+            panel.directoryURL = URL(fileURLWithPath: path)
+        } else {
+            panel.directoryURL = FileManager.default.urls(for: .desktopDirectory, in: .userDomainMask).first
+        }
+        panel.beginSheetModal(for: window) { [weak self] response in
+            guard let self, response == .OK, let url = panel.url else { return }
+            UserDefaults.standard.set(url.deletingLastPathComponent().path, forKey: Self.saveDirKey)
+            do {
+                guard let data = Exporter.pngData(image, pointSize: self.capture.pointSize) else { return }
+                try data.write(to: url)
+                self.flashTitle("Saved \(url.lastPathComponent)")
+            } catch {
+                NSAlert(error: error).beginSheetModal(for: window)
+            }
+        }
+    }
+
+    @objc func delete(_ sender: Any?) { canvas.deleteSelected() }
+
+    /// Esc when something other than the canvas has focus.
+    override func cancelOperation(_ sender: Any?) { canvasRequestsCopyAndClose() }
+
+    private func flashTitle(_ text: String) {
+        guard let window else { return }
+        let original = "RapShot — Esc: copy & close   ⌘S: save   ⌘W: discard"
+        window.title = "✓ \(text)"
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak window] in window?.title = original }
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        canvas.commitText()
+        onClose?()
+    }
+
+    // MARK: - CanvasViewDelegate
+
+    func canvasDidSelectTool(_ tool: Tool) { toolbar.select(tool: tool) }
+
+    func canvasSelectionChanged(_ annotation: Annotation?) {
+        guard let annotation else { return }
+        // Reflect the selected annotation's style in the toolbar.
+        canvas.color = annotation.color
+        canvas.size = annotation.size
+        toolbar.select(color: annotation.color, size: annotation.size)
+    }
+
+    // MARK: - EditorToolbarDelegate
+
+    func toolbarSelectedTool(_ tool: Tool) {
+        canvas.tool = tool
+        window?.invalidateCursorRects(for: canvas)
+        window?.makeFirstResponder(canvas)
+    }
+
+    func toolbarSelectedColor(_ color: NSColor) {
+        canvas.color = color
+        if let i = Palette.colors.firstIndex(of: color) { UserDefaults.standard.set(i, forKey: Self.colorKey) }
+        canvas.applyStyleToSelection()
+        window?.makeFirstResponder(canvas)
+    }
+
+    func toolbarSelectedSize(_ size: StrokeSize) {
+        canvas.size = size
+        UserDefaults.standard.set(size.rawValue, forKey: Self.sizeKey)
+        canvas.applyStyleToSelection()
+        window?.makeFirstResponder(canvas)
+    }
+
+    func toolbarUndo() { window?.undoManager?.undo() }
+    func toolbarRedo() { window?.undoManager?.redo() }
+    func toolbarCopy() { copy(nil) }
+    func toolbarSave() { saveDocument(nil) }
+}

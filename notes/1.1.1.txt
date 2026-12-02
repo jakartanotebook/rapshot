@@ -1,0 +1,2 @@
+• The S / M / L size you pick is kept: selecting an existing shape no longer changes the size of the next thing you draw.
+• Only one copy of RapShot runs at a time, so ⌘⇧4 can't be taken twice.

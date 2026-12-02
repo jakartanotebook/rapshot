@@ -14,6 +14,11 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, Canvas
     private static let saveDirKey = "Editor.lastSaveDirectory"
     private static let toolbarHeight: CGFloat = 44
 
+    /// The size last chosen in the S/M/L control (Medium until you pick one).
+    private static var pickedSize: StrokeSize {
+        StrokeSize(rawValue: UserDefaults.standard.object(forKey: sizeKey) as? Int ?? 1) ?? .medium
+    }
+
     init(document: CaptureDocument) {
         self.capture = document
         self.canvas = CanvasView(document: document)
@@ -33,7 +38,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, Canvas
         let defaults = UserDefaults.standard
         let colorIndex = min(max(0, defaults.integer(forKey: Self.colorKey)), Palette.colors.count - 1)
         canvas.color = Palette.colors[colorIndex]
-        canvas.size = StrokeSize(rawValue: defaults.object(forKey: Self.sizeKey) as? Int ?? 1) ?? .medium
+        canvas.size = Self.pickedSize
         canvas.arrowStyle = ArrowStyle(rawValue: defaults.integer(forKey: Self.arrowStyleKey)) ?? .simple
         canvas.tool = .arrow
         canvas.delegate = self
@@ -165,6 +170,10 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, Canvas
 
     func canvasSelectionChanged(_ annotation: Annotation?) {
         guard let annotation else {
+            // Nothing selected: new drawings go back to the size you picked,
+            // not the size of whatever was selected last.
+            canvas.size = Self.pickedSize
+            toolbar.select(color: canvas.color, size: canvas.size)
             toolbar.setArrowStyleVisible(canvas.tool == .arrow)
             return
         }

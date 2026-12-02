@@ -1,8 +1,8 @@
 {
-  "version": "1.1",
-  "build": "2",
-  "url": "https://github.com/jakartanotebook/rapshot/raw/main/dist/RapShot-1.1.dmg",
-  "sha256": "1f3a953131e3780ca4ec7ae13f15f9e2f2e3d26d5a16dc1eddc8f52b7148066b",
+  "version": "1.1.1",
+  "build": "3",
+  "url": "https://github.com/jakartanotebook/rapshot/raw/main/dist/RapShot-1.1.1.dmg",
+  "sha256": "1ed8ae5280cd9eec38d2b8336b06e49a85b2cc0254ec1b503492f6e40b360544",
   "minimumSystemVersion": "14.0",
-  "notes": "• New simple arrow style (now the default). The tapered arrow is still available from the arrow-style buttons next to the tools.\n• RapShot now checks for updates and can install them for you."
+  "notes": "• The S / M / L size you pick is kept: selecting an existing shape no longer changes the size of the next thing you draw.\n• Only one copy of RapShot runs at a time, so ⌘⇧4 can't be taken twice."
 }

@@ -25,10 +25,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var takeOverEnabled: Bool { UserDefaults.standard.bool(forKey: Self.takeOverKey) }
     var hotKeyActive: Bool { hotKeys.isRegistered }
 
+    /// True when another RapShot is already running and this one was started
+    /// only to open an image (`--edit`). It then leaves ⌘⇧4, the menu-bar icon
+    /// and updates to the main copy, and quits when its editor closes.
+    private var isSecondary = false
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         UserDefaults.standard.register(defaults: [Self.takeOverKey: true])
+        let args = CommandLine.arguments
+
+        // Only one RapShot at a time: two copies would both grab ⌘⇧4.
+        let others = NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "")
+            .filter { $0.processIdentifier != ProcessInfo.processInfo.processIdentifier }
+        if !others.isEmpty {
+            guard args.contains("--edit") else { exit(0) } // skip terminate hooks: the other copy owns ⌘⇧4
+            isSecondary = true
+        }
+
         installMainMenu()
         installSignalHandlers()
+
+        if isSecondary {
+            if let i = args.firstIndex(of: "--edit"), i + 1 < args.count,
+               let doc = CaptureService.loadDocument(at: URL(fileURLWithPath: args[i + 1])) {
+                openEditor(doc)
+            } else {
+                exit(0)
+            }
+            return
+        }
 
         hotKeys.onPress = { [weak self] in self?.startCapture() }
         capture.onCapture = { [weak self] doc in self?.openEditor(doc) }
@@ -45,7 +70,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menuBar.refresh()
 
         // `RapShot --edit /path/to/image.png` opens an existing image in the editor.
-        let args = CommandLine.arguments
         if let i = args.firstIndex(of: "--edit"), i + 1 < args.count,
            let doc = CaptureService.loadDocument(at: URL(fileURLWithPath: args[i + 1])) {
             openEditor(doc)
@@ -62,6 +86,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        guard !isSecondary else { return }
         hotKeys.unregister()
         SystemShortcutSwap.restoreSystemShortcut()
     }
@@ -102,6 +127,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let self, let editor else { return }
             self.editors.removeAll { $0 === editor }
             if self.editors.isEmpty {
+                if self.isSecondary { NSApp.terminate(nil); return }
                 // Hand focus back to the app you were in, ready for ⌘V.
                 NSApp.hide(nil)
             }

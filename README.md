@@ -9,14 +9,14 @@ No file is left on the Desktop, and you can still save a PNG when you want one.
 
 ## Download
 
-**[⬇ RapShot-1.1.dmg](https://github.com/jakartanotebook/rapshot/raw/main/dist/RapShot-1.1.dmg)**
-(in this repo at [`dist/RapShot-1.1.dmg`](dist/RapShot-1.1.dmg))
+**[⬇ RapShot-1.1.1.dmg](https://github.com/jakartanotebook/rapshot/raw/main/dist/RapShot-1.1.1.dmg)**
+(in this repo at [`dist/RapShot-1.1.1.dmg`](dist/RapShot-1.1.1.dmg))
 
 Requires macOS 14 Sonoma or later on an Apple Silicon Mac (M1 or newer).
 
 ## Install
 
-1. Open **RapShot-1.1.dmg** and drag **RapShot** onto the **Applications** folder.
+1. Open **RapShot-1.1.1.dmg** and drag **RapShot** onto the **Applications** folder.
 2. Open RapShot from Applications. A RAP icon appears in the menu bar (there is no Dock icon).
 3. **"Apple could not verify RapShot…"**: RapShot isn't notarized by Apple yet, so the first launch is
    blocked. Click **Done**, go to **System Settings › Privacy & Security**, scroll down and click

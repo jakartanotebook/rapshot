@@ -1,0 +1,2 @@
+• New simple arrow style (now the default). The tapered arrow is still available from the arrow-style buttons next to the tools.
+• RapShot now checks for updates and can install them for you.

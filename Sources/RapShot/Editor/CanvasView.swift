@@ -14,6 +14,7 @@ final class CanvasView: NSView, NSTextViewDelegate {
     var tool: Tool = .arrow { didSet { if tool != oldValue { commitText(); selectedID = nil } } }
     var color: NSColor = Palette.colors[0]
     var size: StrokeSize = .medium
+    var arrowStyle: ArrowStyle = .simple
 
     private(set) var selectedID: UUID? {
         didSet {
@@ -173,6 +174,7 @@ final class CanvasView: NSView, NSTextViewDelegate {
         guard var a = selected else { return }
         a.color = color
         a.size = size
+        if case .arrow = a.kind { a.arrowStyle = arrowStyle }
         var copy = annotations
         if let i = copy.firstIndex(where: { $0.id == a.id }) { copy[i] = a }
         setAnnotations(copy, actionName: "Change Style")
@@ -211,7 +213,8 @@ final class CanvasView: NSView, NSTextViewDelegate {
 
         // 3. New annotation with the current tool
         selectedID = nil
-        let base = Annotation(kind: .step(center: p), color: color, size: size, scale: document.scale)
+        let base = Annotation(kind: .step(center: p), color: color, size: size, scale: document.scale,
+                              arrowStyle: arrowStyle)
         switch tool {
         case .step:
             var a = base

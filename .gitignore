@@ -5,3 +5,4 @@ build/
 .swiftpm/
 dist/*
 !dist/*.dmg
+!dist/latest.json

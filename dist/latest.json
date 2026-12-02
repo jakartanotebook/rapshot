@@ -1,0 +1,8 @@
+{
+  "version": "1.1",
+  "build": "2",
+  "url": "https://github.com/jakartanotebook/rapshot/raw/main/dist/RapShot-1.1.dmg",
+  "sha256": "1f3a953131e3780ca4ec7ae13f15f9e2f2e3d26d5a16dc1eddc8f52b7148066b",
+  "minimumSystemVersion": "14.0",
+  "notes": "• New simple arrow style (now the default). The tapered arrow is still available from the arrow-style buttons next to the tools.\n• RapShot now checks for updates and can install them for you."
+}

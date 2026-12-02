@@ -10,6 +10,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, Canvas
 
     private static let colorKey = "Editor.colorIndex"
     private static let sizeKey = "Editor.size"
+    private static let arrowStyleKey = "Editor.arrowStyle"
     private static let saveDirKey = "Editor.lastSaveDirectory"
     private static let toolbarHeight: CGFloat = 44
 
@@ -33,11 +34,14 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, Canvas
         let colorIndex = min(max(0, defaults.integer(forKey: Self.colorKey)), Palette.colors.count - 1)
         canvas.color = Palette.colors[colorIndex]
         canvas.size = StrokeSize(rawValue: defaults.object(forKey: Self.sizeKey) as? Int ?? 1) ?? .medium
+        canvas.arrowStyle = ArrowStyle(rawValue: defaults.integer(forKey: Self.arrowStyleKey)) ?? .simple
         canvas.tool = .arrow
         canvas.delegate = self
         toolbar.delegate = self
         toolbar.select(tool: .arrow)
         toolbar.select(color: canvas.color, size: canvas.size)
+        toolbar.select(arrowStyle: canvas.arrowStyle)
+        toolbar.setArrowStyleVisible(true)
 
         buildLayout(in: window)
         sizeWindow(window)
@@ -154,20 +158,34 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, Canvas
 
     // MARK: - CanvasViewDelegate
 
-    func canvasDidSelectTool(_ tool: Tool) { toolbar.select(tool: tool) }
+    func canvasDidSelectTool(_ tool: Tool) {
+        toolbar.select(tool: tool)
+        toolbar.setArrowStyleVisible(tool == .arrow)
+    }
 
     func canvasSelectionChanged(_ annotation: Annotation?) {
-        guard let annotation else { return }
+        guard let annotation else {
+            toolbar.setArrowStyleVisible(canvas.tool == .arrow)
+            return
+        }
         // Reflect the selected annotation's style in the toolbar.
         canvas.color = annotation.color
         canvas.size = annotation.size
         toolbar.select(color: annotation.color, size: annotation.size)
+        if case .arrow = annotation.kind {
+            canvas.arrowStyle = annotation.arrowStyle
+            toolbar.select(arrowStyle: annotation.arrowStyle)
+            toolbar.setArrowStyleVisible(true)
+        } else {
+            toolbar.setArrowStyleVisible(canvas.tool == .arrow)
+        }
     }
 
     // MARK: - EditorToolbarDelegate
 
     func toolbarSelectedTool(_ tool: Tool) {
         canvas.tool = tool
+        toolbar.setArrowStyleVisible(tool == .arrow)
         window?.invalidateCursorRects(for: canvas)
         window?.makeFirstResponder(canvas)
     }
@@ -183,6 +201,17 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, Canvas
         canvas.size = size
         UserDefaults.standard.set(size.rawValue, forKey: Self.sizeKey)
         canvas.applyStyleToSelection()
+        window?.makeFirstResponder(canvas)
+    }
+
+    func toolbarSelectedArrowStyle(_ style: ArrowStyle) {
+        canvas.arrowStyle = style
+        UserDefaults.standard.set(style.rawValue, forKey: Self.arrowStyleKey)
+        canvas.applyStyleToSelection()
+        if canvas.tool != .arrow {
+            canvas.tool = .arrow
+            toolbar.select(tool: .arrow)
+        }
         window?.makeFirstResponder(canvas)
     }
 

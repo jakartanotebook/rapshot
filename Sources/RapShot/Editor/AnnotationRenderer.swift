@@ -64,6 +64,34 @@ enum AnnotationRenderer {
         return path.copy(using: &transform)
     }
 
+    /// Simple arrow: a straight shaft plus a triangular head, as one fillable outline.
+    static func simpleArrowPath(from s: CGPoint, to e: CGPoint, width w: CGFloat) -> CGPath? {
+        let length = hypot(e.x - s.x, e.y - s.y)
+        guard length > 1 else { return nil }
+        let headLength = min(length * 0.55, w * 2.6 + 12)
+        let headHalf = max(headLength * 0.5, w * 1.3)
+        let ux = (e.x - s.x) / length, uy = (e.y - s.y) / length
+        let base = CGPoint(x: e.x - ux * headLength, y: e.y - uy * headLength)
+
+        // Shaft stops inside the head so its round cap doesn't poke out of the tip.
+        let shaftEnd = CGPoint(x: base.x + ux * headLength * 0.3, y: base.y + uy * headLength * 0.3)
+        let shaft = CGMutablePath()
+        shaft.move(to: s)
+        shaft.addLine(to: shaftEnd)
+        let shaftOutline = shaft.copy(strokingWithWidth: w, lineCap: .round, lineJoin: .round, miterLimit: 10)
+
+        let head = CGMutablePath()
+        head.move(to: e)
+        head.addLine(to: CGPoint(x: base.x - uy * headHalf, y: base.y + ux * headHalf))
+        head.addLine(to: CGPoint(x: base.x + uy * headHalf, y: base.y - ux * headHalf))
+        head.closeSubpath()
+        // Slightly rounded head corners.
+        let roundedHead = head.copy(strokingWithWidth: max(1, w * 0.35), lineCap: .round, lineJoin: .round, miterLimit: 10)
+            .union(head)
+
+        return shaftOutline.union(roundedHead)
+    }
+
     private static func withShadow(_ a: Annotation, ctx: CGContext, _ body: () -> Void) {
         ctx.saveGState()
         ctx.setShadow(offset: CGSize(width: 0, height: -0.5 * a.scale), blur: 3 * a.scale,
@@ -75,6 +103,15 @@ enum AnnotationRenderer {
     }
 
     private static func drawArrow(_ a: Annotation, from s: CGPoint, to e: CGPoint, ctx: CGContext) {
+        if a.arrowStyle == .simple {
+            guard let path = simpleArrowPath(from: s, to: e, width: a.lineWidth) else { return }
+            withShadow(a, ctx: ctx) {
+                ctx.addPath(path)
+                ctx.setFillColor(a.color.cgColor)
+                ctx.fillPath()
+            }
+            return
+        }
         guard let path = arrowPath(from: s, to: e, width: a.lineWidth) else { return }
         withShadow(a, ctx: ctx) {
             ctx.setLineJoin(.round)

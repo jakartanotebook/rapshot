@@ -9,20 +9,30 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     private let takeOverItem = NSMenuItem(title: "Use ⌘⇧4 for RapShot", action: #selector(toggleTakeOver), keyEquivalent: "")
     private let statusLine = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private let loginItem = NSMenuItem(title: "Launch at Login", action: #selector(toggleLogin), keyEquivalent: "")
+    private let updateAvailableItem = NSMenuItem(title: "", action: #selector(installUpdate), keyEquivalent: "")
+    private let checkUpdatesItem = NSMenuItem(title: "Check for Updates…", action: #selector(checkUpdates), keyEquivalent: "")
+    private let autoUpdateItem = NSMenuItem(title: "Check for Updates Automatically", action: #selector(toggleAutoUpdate), keyEquivalent: "")
+    private let versionItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+    private let updater: Updater
 
-    init(app: AppDelegate) {
+    init(app: AppDelegate, updater: Updater) {
         self.app = app
+        self.updater = updater
         super.init()
 
         statusItem.button?.image = Self.menuBarIcon()
 
         let menu = NSMenu()
         menu.delegate = self
-        for item in [captureItem, takeOverItem, loginItem] { item.target = self }
+        for item in [captureItem, takeOverItem, loginItem, updateAvailableItem, checkUpdatesItem, autoUpdateItem] {
+            item.target = self
+        }
+        versionItem.isEnabled = false
         captureItem.keyEquivalent = "4"
         captureItem.keyEquivalentModifierMask = [.command, .shift]
         statusLine.isEnabled = false
 
+        menu.addItem(updateAvailableItem)
         menu.addItem(captureItem)
         menu.addItem(.separator())
         menu.addItem(takeOverItem)
@@ -34,6 +44,10 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         let restart = NSMenuItem(title: "Restart RapShot", action: #selector(restartApp), keyEquivalent: "")
         restart.target = self
         menu.addItem(restart)
+        menu.addItem(.separator())
+        menu.addItem(versionItem)
+        menu.addItem(checkUpdatesItem)
+        menu.addItem(autoUpdateItem)
         menu.addItem(.separator())
         let quit = NSMenuItem(title: "Quit RapShot", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         menu.addItem(quit)
@@ -79,6 +93,17 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             statusLine.title = "   ⌘⇧4 is the normal macOS screenshot"
         }
         loginItem.state = SMAppService.mainApp.status == .enabled ? .on : .off
+
+        versionItem.title = "RapShot \(updater.currentVersion)"
+        if let update = updater.available {
+            updateAvailableItem.title = "⬆︎ Install Update (\(update.version))…"
+            updateAvailableItem.isHidden = false
+        } else {
+            updateAvailableItem.isHidden = true
+        }
+        checkUpdatesItem.title = updater.isBusy ? "Checking for Updates…" : "Check for Updates…"
+        checkUpdatesItem.isEnabled = !updater.isBusy
+        autoUpdateItem.state = updater.autoCheck ? .on : .off
     }
 
     func menuWillOpen(_ menu: NSMenu) { refresh() }
@@ -109,4 +134,8 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     @objc private func openPermissions() { Permissions.openSettings() }
 
     @objc private func restartApp() { Permissions.relaunch() }
+
+    @objc private func checkUpdates() { updater.check(userInitiated: true) }
+    @objc private func installUpdate() { updater.offerAvailable() }
+    @objc private func toggleAutoUpdate() { updater.autoCheck.toggle() }
 }

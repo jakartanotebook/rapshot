@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Builds dist/RapShot-<version>.dmg: a drag-to-Applications installer.
+# Builds dist/RapShot-<version>.dmg: a drag-to-Applications installer, and
+# dist/latest.json, which installed copies of RapShot read to find updates.
+# Release notes shown in the update prompt come from notes/<version>.txt (optional).
 #
 # Optional, for public distribution without Gatekeeper warnings:
 #   SIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)"  sign app + dmg with Developer ID
@@ -11,6 +13,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 APP_NAME="RapShot"
 BUILD_DIR="$ROOT/build"
 DIST_DIR="$ROOT/dist"
+DOWNLOAD_BASE="https://github.com/jakartanotebook/rapshot/raw/main/dist"
 
 "$ROOT/scripts/build-app.sh" --bundle
 
@@ -89,3 +92,26 @@ fi
 
 hdiutil verify -quiet "$DMG"
 echo "Created $DMG ($(du -h "$DMG" | cut -f1))"
+
+# --- Update feed ---------------------------------------------------------------
+BUILD_NUMBER="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$ROOT/Resources/Info.plist")"
+MIN_OS="$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$ROOT/Resources/Info.plist")"
+SHA="$(shasum -a 256 "$DMG" | cut -d' ' -f1)"
+NOTES_FILE="$ROOT/notes/$VERSION.txt"
+NOTES="$( [[ -f "$NOTES_FILE" ]] && cat "$NOTES_FILE" || true )"
+VERSION="$VERSION" BUILD_NUMBER="$BUILD_NUMBER" MIN_OS="$MIN_OS" SHA="$SHA" NOTES="$NOTES" \
+URL="$DOWNLOAD_BASE/$APP_NAME-$VERSION.dmg" /usr/bin/python3 - > "$DIST_DIR/latest.json" <<'PY'
+import json, os
+print(json.dumps({
+    "version": os.environ["VERSION"],
+    "build": os.environ["BUILD_NUMBER"],
+    "url": os.environ["URL"],
+    "sha256": os.environ["SHA"],
+    "minimumSystemVersion": os.environ["MIN_OS"],
+    "notes": os.environ["NOTES"].strip(),
+}, indent=2, ensure_ascii=False))
+PY
+echo "Wrote $DIST_DIR/latest.json"
+
+# Point the README download link at this version.
+sed -i '' -E "s/RapShot-[0-9]+(\.[0-9]+)*\.dmg/$APP_NAME-$VERSION.dmg/g" "$ROOT/README.md"

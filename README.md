@@ -9,14 +9,14 @@ No file is left on the Desktop, and you can still save a PNG when you want one.
 
 ## Download
 
-**[⬇ RapShot-1.0.dmg](https://github.com/jakartanotebook/rapshot/raw/main/dist/RapShot-1.0.dmg)**
-(in this repo at [`dist/RapShot-1.0.dmg`](dist/RapShot-1.0.dmg))
+**[⬇ RapShot-1.1.dmg](https://github.com/jakartanotebook/rapshot/raw/main/dist/RapShot-1.1.dmg)**
+(in this repo at [`dist/RapShot-1.1.dmg`](dist/RapShot-1.1.dmg))
 
 Requires macOS 14 Sonoma or later on an Apple Silicon Mac (M1 or newer).
 
 ## Install
 
-1. Open **RapShot-1.0.dmg** and drag **RapShot** onto the **Applications** folder.
+1. Open **RapShot-1.1.dmg** and drag **RapShot** onto the **Applications** folder.
 2. Open RapShot from Applications. A RAP icon appears in the menu bar (there is no Dock icon).
 3. **"Apple could not verify RapShot…"**: RapShot isn't notarized by Apple yet, so the first launch is
    blocked. Click **Done**, go to **System Settings › Privacy & Security**, scroll down and click
@@ -28,7 +28,10 @@ Requires macOS 14 Sonoma or later on an Apple Silicon Mac (M1 or newer).
 
 Press **⌘⇧4** and you're capturing.
 
-**Updating:** quit RapShot, drag the new version onto Applications and replace the old one.
+**Updating:** RapShot checks for new versions about once a day. When one is out it asks you, and
+**Update Now** downloads it, installs it over the old copy and reopens RapShot. You can also use
+menu-bar icon → **Check for Updates…**, or switch off **Check for Updates Automatically**.
+(Version 1.0 had no updater: update from 1.0 once by downloading the DMG above.)
 
 **Uninstalling:** menu-bar icon → **Quit RapShot** (this gives ⌘⇧4 back to macOS), then delete
 RapShot from Applications.
@@ -48,6 +51,7 @@ RapShot from Applications.
 | --- | --- |
 | ⌘⇧4 | Capture area (Space while selecting = capture a window, Esc = cancel) |
 | A / R / T / H / B / N | Arrow (default) / Box / Text / Highlighter / Pixelate / Numbered step |
+| Arrow style buttons | Simple (default, straight line + head) or Tapered. Shown next to the tools while the arrow tool or an arrow is selected; applies to the selected arrow too |
 | Shift while dragging | Snap arrow to 45°, make box square |
 | Click an annotation | Select it: drag to move, drag handles to reshape, arrow keys to nudge, Delete to remove |
 | Double-click text | Edit it (Enter = done, Shift+Enter = new line) |
@@ -84,23 +88,35 @@ Sources/RapShot/
   Capture/       screencapture -i into memory, Screen Recording permission
   Editor/        editor window, canvas, annotations, toolbar
   Export/        flatten to PNG, clipboard, save
+  Update/        update check (dist/latest.json), download, verify, install
 tools/make-art.swift   draws the app icon and DMG background
 scripts/               build, DMG and signing scripts
-dist/                  released DMGs
+notes/<version>.txt    release notes shown in the update prompt
+dist/                  released DMGs + latest.json (the update feed)
 ```
 
-## Release a DMG
+## Release a new version
 
-1. Bump `CFBundleShortVersionString` (and `CFBundleVersion`) in `Resources/Info.plist`.
-2. Build:
+1. Bump `CFBundleShortVersionString` and `CFBundleVersion` in `Resources/Info.plist`.
+2. Write the release notes in `notes/<version>.txt` (shown in the update prompt).
+3. Build:
    ```bash
    scripts/make-dmg.sh
    ```
-   This creates `dist/RapShot-<version>.dmg`, a drag-to-Applications installer.
-3. Commit the new DMG and update the download link at the top of this README.
+   This creates `dist/RapShot-<version>.dmg`, rewrites `dist/latest.json` and points the
+   download link at the top of this README to the new DMG.
+4. Commit and push. Installed copies read
+   `https://raw.githubusercontent.com/jakartanotebook/rapshot/main/dist/latest.json`
+   and offer the update (GitHub may take up to ~5 minutes to serve the new file).
 
-Sign with the same "RapShot Local Signing" certificate every time, so users' Screen Recording
-permission carries over to the update. Keep that certificate in your keychain.
+The updater only installs a DMG whose checksum matches `latest.json` and whose app is signed with
+the same certificate as the installed copy. So always sign with the same "RapShot Local Signing"
+certificate (keep it in your keychain, back it up): with a different one, updates are refused and
+users have to re-allow Screen Recording.
+
+To test an update locally, point a copy at a local feed:
+`defaults write dev.rapshot.RapShot UpdateFeedURL file:///path/to/latest.json`
+(remove it with `defaults delete dev.rapshot.RapShot UpdateFeedURL`).
 
 To remove the "Apple could not verify" step, join the Apple Developer Program and build with:
 

@@ -4,6 +4,7 @@ protocol EditorToolbarDelegate: AnyObject {
     func toolbarSelectedTool(_ tool: Tool)
     func toolbarSelectedColor(_ color: NSColor)
     func toolbarSelectedSize(_ size: StrokeSize)
+    func toolbarSelectedArrowStyle(_ style: ArrowStyle)
     func toolbarUndo()
     func toolbarRedo()
     func toolbarCopy()
@@ -15,6 +16,7 @@ final class EditorToolbar: NSView {
 
     private let tools = NSSegmentedControl()
     private let sizes = NSSegmentedControl()
+    private let arrowStyles = NSSegmentedControl()
     private var swatches: [ColorSwatch] = []
 
     init() {
@@ -31,6 +33,18 @@ final class EditorToolbar: NSView {
         tools.selectedSegment = 0
         tools.target = self
         tools.action = #selector(toolChanged)
+
+        arrowStyles.segmentCount = ArrowStyle.allCases.count
+        arrowStyles.trackingMode = .selectOne
+        arrowStyles.segmentStyle = .texturedRounded
+        for style in ArrowStyle.allCases {
+            arrowStyles.setImage(Self.arrowStyleIcon(style), forSegment: style.rawValue)
+            arrowStyles.setToolTip(style.title, forSegment: style.rawValue)
+            arrowStyles.setWidth(30, forSegment: style.rawValue)
+        }
+        arrowStyles.selectedSegment = ArrowStyle.simple.rawValue
+        arrowStyles.target = self
+        arrowStyles.action = #selector(arrowStyleChanged)
 
         for (i, c) in Palette.colors.enumerated() {
             let s = ColorSwatch(color: c)
@@ -65,7 +79,7 @@ final class EditorToolbar: NSView {
         let spacer = NSView()
         spacer.setContentHuggingPriority(.init(1), for: .horizontal)
 
-        let stack = NSStackView(views: [tools, separator(), swatchStack, separator(), sizes, spacer, undo, redo, separator(), copy, save])
+        let stack = NSStackView(views: [tools, arrowStyles, separator(), swatchStack, separator(), sizes, spacer, undo, redo, separator(), copy, save])
         stack.orientation = .horizontal
         stack.spacing = 8
         stack.edgeInsets = NSEdgeInsets(top: 0, left: 10, bottom: 0, right: 10)
@@ -78,13 +92,22 @@ final class EditorToolbar: NSView {
         ])
 
         // Keep keyboard focus on the canvas.
-        for v in [tools, sizes, undo, redo, copy, save] as [NSControl] { v.refusesFirstResponder = true }
+        for v in [tools, arrowStyles, sizes, undo, redo, copy, save] as [NSControl] { v.refusesFirstResponder = true }
     }
 
     required init?(coder: NSCoder) { fatalError() }
 
     func select(tool: Tool) {
         tools.selectedSegment = Tool.allCases.firstIndex(of: tool) ?? 0
+    }
+
+    func select(arrowStyle: ArrowStyle) {
+        arrowStyles.selectedSegment = arrowStyle.rawValue
+    }
+
+    /// The arrow-style picker only shows while the arrow tool (or an arrow) is active.
+    func setArrowStyleVisible(_ visible: Bool) {
+        arrowStyles.isHidden = !visible
     }
 
     func select(color: NSColor, size: StrokeSize) {
@@ -103,6 +126,10 @@ final class EditorToolbar: NSView {
         delegate?.toolbarSelectedColor(sender.color)
     }
 
+    @objc private func arrowStyleChanged() {
+        delegate?.toolbarSelectedArrowStyle(ArrowStyle(rawValue: arrowStyles.selectedSegment) ?? .simple)
+    }
+
     @objc private func sizeChanged() {
         delegate?.toolbarSelectedSize(StrokeSize(rawValue: sizes.selectedSegment) ?? .medium)
     }
@@ -113,6 +140,34 @@ final class EditorToolbar: NSView {
     @objc private func saveClicked() { delegate?.toolbarSave() }
 
     // MARK: Helpers
+
+    private static func arrowStyleIcon(_ style: ArrowStyle) -> NSImage {
+        let image = NSImage(size: NSSize(width: 18, height: 16), flipped: true) { _ in
+            let s = CGPoint(x: 2.5, y: 13.5), e = CGPoint(x: 15.5, y: 2.5)
+            NSColor.black.set()
+            if style == .simple {
+                // Thin even line + small solid head.
+                let line = NSBezierPath()
+                line.move(to: s)
+                line.line(to: CGPoint(x: 12.2, y: 5.3))
+                line.lineWidth = 1.4
+                line.lineCapStyle = .round
+                line.stroke()
+                let head = NSBezierPath()
+                head.move(to: e)
+                head.line(to: CGPoint(x: 9.4, y: 4.6))
+                head.line(to: CGPoint(x: 13.4, y: 8.6))
+                head.close()
+                head.fill()
+            } else if let path = AnnotationRenderer.arrowPath(from: s, to: e, width: 3.4) {
+                NSBezierPath(cgPath: path).fill()
+            }
+            return true
+        }
+        image.isTemplate = true
+        image.accessibilityDescription = style.title
+        return image
+    }
 
     private func iconButton(_ symbol: String, tip: String, action: Selector) -> NSButton {
         let b = NSButton(image: NSImage(systemSymbolName: symbol, accessibilityDescription: tip)!, target: self, action: action)

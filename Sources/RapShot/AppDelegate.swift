@@ -18,6 +18,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var menuBar: MenuBarController!
     private let hotKeys = HotKeyManager()
     private let capture = CaptureService()
+    private let updater = Updater()
     private var editors: [EditorWindowController] = []
     private var signalSources: [DispatchSourceSignal] = []
 
@@ -32,7 +33,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         hotKeys.onPress = { [weak self] in self?.startCapture() }
         capture.onCapture = { [weak self] doc in self?.openEditor(doc) }
 
-        menuBar = MenuBarController(app: self)
+        menuBar = MenuBarController(app: self, updater: updater)
+        updater.onChange = { [weak self] in self?.menuBar.refresh() }
 
         if takeOverEnabled {
             enableTakeOver()
@@ -49,6 +51,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             openEditor(doc)
         } else {
             Permissions.requestOnFirstLaunch()
+        }
+
+        if args.contains("--update-now") {
+            // Testing hook: install an available update without asking.
+            updater.check(userInitiated: true, installWithoutAsking: true)
+        } else {
+            updater.start()
         }
     }
 

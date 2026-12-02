@@ -47,6 +47,20 @@ enum StrokeSize: Int, CaseIterable {
     var label: String { ["S", "M", "L"][rawValue] }
 }
 
+enum ArrowStyle: Int, CaseIterable {
+    /// Straight line with a triangular head (default).
+    case simple
+    /// Filled shape that tapers from a thin tail to a wide head.
+    case tapered
+
+    var title: String {
+        switch self {
+        case .simple: "Simple arrow"
+        case .tapered: "Tapered arrow"
+        }
+    }
+}
+
 enum Palette {
     static let colors: [NSColor] = [
         NSColor(srgbRed: 1.00, green: 0.23, blue: 0.19, alpha: 1), // red
@@ -75,6 +89,8 @@ struct Annotation: Identifiable {
     var size: StrokeSize
     /// Pixels per point of the capture, so sizes look the same on Retina and non-Retina.
     var scale: CGFloat
+    /// Only used by `.arrow`.
+    var arrowStyle: ArrowStyle = .simple
 
     enum Kind {
         case arrow(start: CGPoint, end: CGPoint)

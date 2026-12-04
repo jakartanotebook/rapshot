@@ -7,6 +7,8 @@ final class CaptureDocument {
     /// Pixels per point (2 on Retina).
     let scale: CGFloat
     let capturedAt = Date()
+    /// Set when the image was opened from a file (Finder) rather than captured.
+    var sourceURL: URL?
 
     var pixelSize: CGSize { CGSize(width: image.width, height: image.height) }
     var pointSize: CGSize { CGSize(width: CGFloat(image.width) / scale, height: CGFloat(image.height) / scale) }
@@ -63,13 +65,25 @@ final class CaptureService {
     }
 
     static func loadDocument(at url: URL) -> CaptureDocument? {
-        guard let data = try? Data(contentsOf: url) else { return nil }
-        return makeDocument(from: data, fallbackScale: NSScreen.main?.backingScaleFactor ?? 2)
+        guard let data = try? Data(contentsOf: url),
+              let doc = makeDocument(from: data, fallbackScale: NSScreen.main?.backingScaleFactor ?? 2) else { return nil }
+        doc.sourceURL = url
+        return doc
     }
 
     private static func makeDocument(from data: Data, fallbackScale: CGFloat) -> CaptureDocument? {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),
-              let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return nil }
+              var image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return nil }
+        // Camera photos carry their rotation as EXIF orientation: apply it.
+        if let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+           let orientation = props[kCGImagePropertyOrientation] as? Int, orientation != 1,
+           let rotated = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+               kCGImageSourceCreateThumbnailFromImageAlways: true,
+               kCGImageSourceCreateThumbnailWithTransform: true,
+               kCGImageSourceThumbnailMaxPixelSize: max(image.width, image.height),
+           ] as CFDictionary) {
+            image = rotated
+        }
         var scale = fallbackScale
         if let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
            let dpi = props[kCGImagePropertyDPIWidth] as? Double, dpi > 0 {

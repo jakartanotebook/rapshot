@@ -64,6 +64,14 @@ fi
 codesign --verify --strict "$APP"
 echo "Built $APP ($(lipo -archs "$APP/Contents/MacOS/$APP_NAME"))"
 
+# Keep the build copy out of Finder's "Open With" list (only /Applications should be there).
+LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+unregister_build_copies() {
+  "$LSREGISTER" -u "$APP" >/dev/null 2>&1 || true
+  "$LSREGISTER" -u "$BUILD_DIR/dmg-stage/$APP_NAME.app" >/dev/null 2>&1 || true
+}
+trap unregister_build_copies EXIT
+
 [[ "$MODE" == "--bundle" ]] && exit 0
 
 # --- Install -------------------------------------------------------------------

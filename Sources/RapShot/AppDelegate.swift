@@ -85,6 +85,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// Finder "Open With › RapShot" (and dropping images on the app icon).
+    func application(_ application: NSApplication, open urls: [URL]) {
+        openImages(urls)
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
         guard !isSecondary else { return }
         hotKeys.unregister()
@@ -120,6 +125,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     // MARK: - Editors
+
+    private func openImages(_ urls: [URL]) {
+        var opened = 0
+        for url in urls.prefix(5) {
+            if let doc = CaptureService.loadDocument(at: url) {
+                openEditor(doc)
+                opened += 1
+            }
+        }
+        if opened == 0, !urls.isEmpty { NSSound.beep() }
+    }
 
     private func openEditor(_ doc: CaptureDocument) {
         let editor = EditorWindowController(document: doc)

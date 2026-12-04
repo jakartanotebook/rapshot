@@ -9,14 +9,14 @@ No file is left on the Desktop, and you can still save a PNG when you want one.
 
 ## Download
 
-**[⬇ RapShot-1.1.1.dmg](https://github.com/jakartanotebook/rapshot/raw/main/dist/RapShot-1.1.1.dmg)**
-(in this repo at [`dist/RapShot-1.1.1.dmg`](dist/RapShot-1.1.1.dmg))
+**[⬇ RapShot-1.2.dmg](https://github.com/jakartanotebook/rapshot/raw/main/dist/RapShot-1.2.dmg)**
+(in this repo at [`dist/RapShot-1.2.dmg`](dist/RapShot-1.2.dmg))
 
 Requires macOS 14 Sonoma or later on an Apple Silicon Mac (M1 or newer).
 
 ## Install
 
-1. Open **RapShot-1.1.1.dmg** and drag **RapShot** onto the **Applications** folder.
+1. Open **RapShot-1.2.dmg** and drag **RapShot** onto the **Applications** folder.
 2. Open RapShot from Applications. A RAP icon appears in the menu bar (there is no Dock icon).
 3. **"Apple could not verify RapShot…"**: RapShot isn't notarized by Apple yet, so the first launch is
    blocked. Click **Done**, go to **System Settings › Privacy & Security**, scroll down and click
@@ -60,6 +60,15 @@ RapShot from Applications.
 | ⌘C | Copy, keep editing |
 | ⌘S | Save as PNG |
 | ⌘W / close button | Discard (clipboard untouched) |
+
+### Edit images from Finder
+
+Right-click an image in Finder › **Open With › RapShot** (or drop images on the RapShot icon).
+It opens in the same editor: draw, then Esc copies the result to the clipboard.
+
+The original file is never changed. ⌘S suggests a new file next to it (`name (RapShot).png`).
+Tip: to make it one click, select an image, press ⌘I, set **Open with: RapShot**, and click
+**Change All…** only if you want RapShot as the default for that image type.
 
 While RapShot runs it switches off the macOS "Save picture of selected area" shortcut (⌘⇧4)
 so it can use the key itself, and switches it back on when you quit. ⌘⇧3, ⌘⇧5 and ⌃⌘⇧4 are

@@ -1,0 +1,2 @@
+• Edit any image from Finder: right-click › Open With › RapShot (or drop images on the RapShot icon). The original is never changed; ⌘S suggests saving a copy next to it.
+• Photos taken with a phone open the right way up.

@@ -115,3 +115,6 @@ echo "Wrote $DIST_DIR/latest.json"
 
 # Point the README download link at this version.
 sed -i '' -E "s/RapShot-[0-9]+(\.[0-9]+)*\.dmg/$APP_NAME-$VERSION.dmg/g" "$ROOT/README.md"
+
+# Keep the staging copy out of Finder's "Open With" list.
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -u "$STAGE/$APP_NAME.app" >/dev/null 2>&1 || true

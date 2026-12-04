@@ -1,8 +1,8 @@
 {
-  "version": "1.1.1",
-  "build": "3",
-  "url": "https://github.com/jakartanotebook/rapshot/raw/main/dist/RapShot-1.1.1.dmg",
-  "sha256": "1ed8ae5280cd9eec38d2b8336b06e49a85b2cc0254ec1b503492f6e40b360544",
+  "version": "1.2",
+  "build": "4",
+  "url": "https://github.com/jakartanotebook/rapshot/raw/main/dist/RapShot-1.2.dmg",
+  "sha256": "f2a71e76403ee5f5957ff1a76a325f46fa9e39ea3ab0f0df835661a6db3650c0",
   "minimumSystemVersion": "14.0",
-  "notes": "• The S / M / L size you pick is kept: selecting an existing shape no longer changes the size of the next thing you draw.\n• Only one copy of RapShot runs at a time, so ⌘⇧4 can't be taken twice."
+  "notes": "• Edit any image from Finder: right-click › Open With › RapShot (or drop images on the RapShot icon). The original is never changed; ⌘S suggests saving a copy next to it.\n• Photos taken with a phone open the right way up."
 }

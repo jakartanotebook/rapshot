@@ -14,6 +14,11 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, Canvas
     private static let saveDirKey = "Editor.lastSaveDirectory"
     private static let toolbarHeight: CGFloat = 44
 
+    private static func title(for doc: CaptureDocument) -> String {
+        let name = doc.sourceURL?.lastPathComponent ?? "RapShot"
+        return "\(name) — Esc: copy & close   ⌘S: save   ⌘W: discard"
+    }
+
     /// The size last chosen in the S/M/L control (Medium until you pick one).
     private static var pickedSize: StrokeSize {
         StrokeSize(rawValue: UserDefaults.standard.object(forKey: sizeKey) as? Int ?? 1) ?? .medium
@@ -26,7 +31,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, Canvas
         let window = NSWindow(contentRect: .zero,
                               styleMask: [.titled, .closable, .miniaturizable, .resizable],
                               backing: .buffered, defer: false)
-        window.title = "RapShot — Esc: copy & close   ⌘S: save   ⌘W: discard"
+        window.title = Self.title(for: document)
         window.isReleasedWhenClosed = false
         window.tabbingMode = .disallowed
         window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
@@ -125,10 +130,15 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, Canvas
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.png]
         panel.canCreateDirectories = true
-        panel.nameFieldStringValue = Exporter.defaultFileName(for: capture.capturedAt)
-        if let path = UserDefaults.standard.string(forKey: Self.saveDirKey) {
+        if let source = capture.sourceURL {
+            // Opened from Finder: suggest saving next to the original, without overwriting it.
+            panel.nameFieldStringValue = source.deletingPathExtension().lastPathComponent + " (RapShot).png"
+            panel.directoryURL = source.deletingLastPathComponent()
+        } else if let path = UserDefaults.standard.string(forKey: Self.saveDirKey) {
+            panel.nameFieldStringValue = Exporter.defaultFileName(for: capture.capturedAt)
             panel.directoryURL = URL(fileURLWithPath: path)
         } else {
+            panel.nameFieldStringValue = Exporter.defaultFileName(for: capture.capturedAt)
             panel.directoryURL = FileManager.default.urls(for: .desktopDirectory, in: .userDomainMask).first
         }
         panel.beginSheetModal(for: window) { [weak self] response in
@@ -151,7 +161,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, Canvas
 
     private func flashTitle(_ text: String) {
         guard let window else { return }
-        let original = "RapShot — Esc: copy & close   ⌘S: save   ⌘W: discard"
+        let original = Self.title(for: capture)
         window.title = "✓ \(text)"
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak window] in window?.title = original }
     }

@@ -4,6 +4,8 @@ protocol CanvasViewDelegate: AnyObject {
     func canvasRequestsCopyAndClose()
     func canvasDidSelectTool(_ tool: Tool)
     func canvasSelectionChanged(_ annotation: Annotation?)
+    /// Text was selected with the Select Text tool (on mouse-up / ⌘A).
+    func canvasDidSelectText(_ text: String)
 }
 
 final class CanvasView: NSView, NSTextViewDelegate {
@@ -11,7 +13,16 @@ final class CanvasView: NSView, NSTextViewDelegate {
     let document: CaptureDocument
 
     private(set) var annotations: [Annotation] = [] { didSet { needsDisplay = true } }
-    var tool: Tool = .arrow { didSet { if tool != oldValue { commitText(); selectedID = nil } } }
+    var tool: Tool = .arrow {
+        didSet {
+            guard tool != oldValue else { return }
+            commitText()
+            selectedID = nil
+            textSelection = []
+            if tool == .ocr { startTextRecognition() }
+            needsDisplay = true
+        }
+    }
     var color: NSColor = Palette.colors[0]
     var size: StrokeSize = .medium
     var arrowStyle: ArrowStyle = .simple
@@ -40,6 +51,15 @@ final class CanvasView: NSView, NSTextViewDelegate {
     private var editingTextID: UUID?
     private var editingTextOrigin: CGPoint = .zero
     private var editingTemplate: Annotation?
+
+    // Select Text tool
+    private(set) var recognizedText: RecognizedText?
+    private var isRecognizing = false
+    private var selectAllWhenRecognized = false
+    private var textSelection: Set<Int> = [] { didSet { needsDisplay = true } }
+    private struct TextDrag { let start: CGPoint; let anchor: Int?; let block: Bool }
+    private var textDrag: TextDrag?
+    private var textBlockRect: CGRect?
 
     init(document: CaptureDocument) {
         self.document = document
@@ -114,7 +134,11 @@ final class CanvasView: NSView, NSTextViewDelegate {
         AnnotationRenderer.render(document: document, annotations: annotations, hiding: editingTextID, in: ctx)
         ctx.restoreGState()
 
-        drawSelection(ctx)
+        if tool == .ocr {
+            drawRecognizedText(ctx)
+        } else {
+            drawSelection(ctx)
+        }
     }
 
     private func drawSelection(_ ctx: CGContext) {
@@ -191,6 +215,11 @@ final class CanvasView: NSView, NSTextViewDelegate {
             return
         }
 
+        if tool == .ocr {
+            textMouseDown(event, at: p)
+            return
+        }
+
         dragSnapshot = annotations
         dragChanged = false
 
@@ -237,10 +266,16 @@ final class CanvasView: NSView, NSTextViewDelegate {
             }
             annotations.append(a)
             drag = .creating(a.id, start: p)
+        case .ocr:
+            break // handled above
         }
     }
 
     override func mouseDragged(with event: NSEvent) {
+        if textDrag != nil {
+            textMouseDragged(to: toImage(convert(event.locationInWindow, from: nil)))
+            return
+        }
         guard let drag else { return }
         var p = toImage(convert(event.locationInWindow, from: nil))
         let shift = event.modifierFlags.contains(.shift)
@@ -288,6 +323,12 @@ final class CanvasView: NSView, NSTextViewDelegate {
     }
 
     override func mouseUp(with event: NSEvent) {
+        if textDrag != nil {
+            textDrag = nil
+            textBlockRect = nil
+            finishTextSelection()
+            return
+        }
         defer { drag = nil; dragSnapshot = nil; dragChanged = false }
         guard let drag else { return }
 
@@ -335,7 +376,7 @@ final class CanvasView: NSView, NSTextViewDelegate {
     }
 
     override func resetCursorRects() {
-        addCursorRect(imageRect, cursor: tool == .text ? .iBeam : .crosshair)
+        addCursorRect(imageRect, cursor: tool == .text || tool == .ocr ? .iBeam : .crosshair)
     }
 
     // MARK: - Keyboard
@@ -486,4 +527,165 @@ final class CanvasView: NSView, NSTextViewDelegate {
     }
 
     var isEditingText: Bool { textView != nil }
+
+    // MARK: - Select Text tool
+
+    /// The text selected with the Select Text tool, if any.
+    var selectedText: String? {
+        guard tool == .ocr, let rt = recognizedText, !textSelection.isEmpty else { return nil }
+        let text = rt.text(for: textSelection)
+        return text.isEmpty ? nil : text
+    }
+
+    private func startTextRecognition() {
+        guard recognizedText == nil, !isRecognizing else { return }
+        isRecognizing = true
+        TextRecognizer.recognize(document.image) { [weak self] result, final in
+            guard let self else { return }
+            if final { self.isRecognizing = false }
+            // The accurate result replaces the quick one unless you're already selecting
+            // (word indices would change under you).
+            let selecting = !self.textSelection.isEmpty || self.textDrag != nil
+            if self.recognizedText == nil || (!selecting && !result.isEmpty) {
+                self.recognizedText = result
+            }
+            // "Copy All Text" pressed before the text was ready (wait for the accurate
+            // pass if the quick one found nothing).
+            if self.selectAllWhenRecognized, final || !result.isEmpty {
+                self.selectAllWhenRecognized = false
+                if self.tool == .ocr { self.selectAllText() }
+            }
+            self.needsDisplay = true
+        }
+    }
+
+    /// Selects (and so copies) all text. Switches to the Select Text tool if needed.
+    func selectAllText() {
+        if tool != .ocr {
+            tool = .ocr
+            delegate?.canvasDidSelectTool(.ocr)
+            window?.invalidateCursorRects(for: self)
+        }
+        guard let rt = recognizedText, !(rt.isEmpty && isRecognizing) else {
+            selectAllWhenRecognized = true
+            startTextRecognition()
+            return
+        }
+        if rt.isEmpty { NSSound.beep(); return }
+        textSelection = Set(rt.words.indices)
+        finishTextSelection()
+    }
+
+    /// ⌘A while selecting text.
+    override func selectAll(_ sender: Any?) {
+        if tool == .ocr { selectAllText() } else { NSSound.beep() }
+    }
+
+    private func textMouseDown(_ event: NSEvent, at p: CGPoint) {
+        guard let rt = recognizedText, !rt.isEmpty else { return }
+        switch event.clickCount {
+        case 2: // word
+            if let i = rt.word(at: p, tolerance: hitTolerance) {
+                textSelection = [i]
+                finishTextSelection()
+            }
+            return
+        case 3...: // line
+            if let i = rt.word(at: p, tolerance: hitTolerance) {
+                textSelection = Set(rt.lines[rt.words[i].line].words)
+                finishTextSelection()
+            }
+            return
+        default:
+            break
+        }
+        textSelection = []
+        // Drag = select like text in a document; ⌥-drag = select a block (columns).
+        let block = event.modifierFlags.contains(.option)
+        textDrag = TextDrag(start: p, anchor: block ? nil : rt.nearestWord(to: p), block: block)
+    }
+
+    private func textMouseDragged(to p: CGPoint) {
+        guard let drag = textDrag, let rt = recognizedText else { return }
+        if drag.block {
+            let r = CGRect(x: min(drag.start.x, p.x), y: min(drag.start.y, p.y),
+                           width: abs(p.x - drag.start.x), height: abs(p.y - drag.start.y))
+            textBlockRect = r
+            textSelection = rt.words(intersecting: r)
+        } else if let a = drag.anchor, let b = rt.nearestWord(to: p) {
+            textSelection = Set(min(a, b)...max(a, b))
+        }
+    }
+
+    private func finishTextSelection() {
+        if let text = selectedText { delegate?.canvasDidSelectText(text) }
+    }
+
+    private func drawRecognizedText(_ ctx: CGContext) {
+        let accent = NSColor.controlAccentColor
+        ctx.saveGState()
+        if let rt = recognizedText {
+            // Every line found, faintly, so you can see what can be selected.
+            for line in rt.lines {
+                let path = CGPath(roundedRect: toView(line.rect).insetBy(dx: -2, dy: -2),
+                                  cornerWidth: 3, cornerHeight: 3, transform: nil)
+                ctx.addPath(path)
+                ctx.setFillColor(accent.withAlphaComponent(0.07).cgColor)
+                ctx.fillPath()
+                ctx.addPath(path)
+                ctx.setStrokeColor(accent.withAlphaComponent(0.4).cgColor)
+                ctx.setLineWidth(1)
+                ctx.strokePath()
+            }
+            // Selected words: one band per run of neighbouring words on a line.
+            ctx.setFillColor(accent.withAlphaComponent(0.35).cgColor)
+            var run: CGRect?
+            for i in textSelection.sorted() {
+                let w = rt.words[i]
+                if let r = run, textSelection.contains(i - 1), rt.words[i - 1].line == w.line {
+                    run = r.union(w.rect)
+                } else {
+                    if let r = run { ctx.fill(toView(r).insetBy(dx: -1, dy: -2)) }
+                    run = w.rect
+                }
+            }
+            if let r = run { ctx.fill(toView(r).insetBy(dx: -1, dy: -2)) }
+        }
+        if let block = textBlockRect {
+            ctx.setStrokeColor(accent.cgColor)
+            ctx.setLineWidth(1)
+            ctx.setLineDash(phase: 0, lengths: [4, 3])
+            ctx.stroke(toView(block))
+        }
+        ctx.restoreGState()
+
+        let hint: String? = if recognizedText == nil {
+            "Finding text…"
+        } else if recognizedText?.isEmpty == true {
+            isRecognizing ? "Finding text…" : "No text found"
+        } else if textSelection.isEmpty {
+            "Drag across text to copy it  ·  ⌥-drag: block  ·  ⌘A: all"
+        } else {
+            nil
+        }
+        if let hint { drawHint(hint, ctx) }
+    }
+
+    private func drawHint(_ text: String, _ ctx: CGContext) {
+        let attrs: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: 12, weight: .medium),
+            .foregroundColor: NSColor.white,
+        ]
+        let string = NSAttributedString(string: text, attributes: attrs)
+        let size = string.size()
+        // Bottom centre, where it covers the least of a typical capture.
+        let pill = CGRect(x: (bounds.midX - size.width / 2 - 12).rounded(), y: (bounds.maxY - size.height - 20).rounded(),
+                          width: (size.width + 24).rounded(), height: (size.height + 10).rounded())
+        ctx.saveGState()
+        ctx.addPath(CGPath(roundedRect: pill, cornerWidth: pill.height / 2, cornerHeight: pill.height / 2, transform: nil))
+        ctx.setFillColor(NSColor.black.withAlphaComponent(0.72).cgColor)
+        ctx.fillPath()
+        ctx.restoreGState()
+        string.draw(at: CGPoint(x: pill.minX + 12, y: pill.minY + 5))
+    }
 }

@@ -9,14 +9,14 @@ No file is left on the Desktop, and you can still save a PNG when you want one.
 
 ## Download
 
-**[⬇ RapShot-1.2.dmg](https://github.com/jakartanotebook/rapshot/raw/main/dist/RapShot-1.2.dmg)**
-(in this repo at [`dist/RapShot-1.2.dmg`](dist/RapShot-1.2.dmg))
+**[⬇ RapShot-1.3.dmg](https://github.com/jakartanotebook/rapshot/raw/main/dist/RapShot-1.3.dmg)**
+(in this repo at [`dist/RapShot-1.3.dmg`](dist/RapShot-1.3.dmg))
 
 Requires macOS 14 Sonoma or later on an Apple Silicon Mac (M1 or newer).
 
 ## Install
 
-1. Open **RapShot-1.2.dmg** and drag **RapShot** onto the **Applications** folder.
+1. Open **RapShot-1.3.dmg** and drag **RapShot** onto the **Applications** folder.
 2. Open RapShot from Applications. A RAP icon appears in the menu bar (there is no Dock icon).
 3. **"Apple could not verify RapShot…"**: RapShot isn't notarized by Apple yet, so the first launch is
    blocked. Click **Done**, go to **System Settings › Privacy & Security**, scroll down and click
@@ -52,6 +52,7 @@ RapShot from Applications.
 | ⌘⇧4 | Capture area (Space while selecting = capture a window, Esc = cancel) |
 | A / R / T / H / B / N | Arrow (default) / Box / Text / Highlighter / Pixelate / Numbered step |
 | Arrow style buttons | Simple (default, straight line + head) or Tapered. Shown next to the tools while the arrow tool or an arrow is selected; applies to the selected arrow too |
+| O | Select text: copy text and numbers from the image (see below) |
 | Shift while dragging | Snap arrow to 45°, make box square |
 | Click an annotation | Select it: drag to move, drag handles to reshape, arrow keys to nudge, Delete to remove |
 | Double-click text | Edit it (Enter = done, Shift+Enter = new line) |
@@ -60,6 +61,23 @@ RapShot from Applications.
 | ⌘C | Copy, keep editing |
 | ⌘S | Save as PNG |
 | ⌘W / close button | Discard (clipboard untouched) |
+
+### Copy text from a capture
+
+Press **O** (or click the **Select text** tool, the last one in the toolbar) and
+RapShot outlines the text it finds. Drag across text to select it, like in a document: it's copied
+as soon as you let go. Then press Esc to close with that text on the clipboard.
+
+| In Select Text | |
+| --- | --- |
+| Drag | Select text in reading order |
+| ⌥-drag | Select a block (e.g. one column of a table) |
+| Double-click / triple-click | Word / whole line |
+| ⌘A or **Copy All Text** | All text in the image |
+| ⌘C | Copy the selected text again |
+| Esc | Close, keeping the selected text on the clipboard |
+
+Text recognition runs on your Mac (Apple's Vision framework); nothing is uploaded.
 
 ### Edit images from Finder
 
@@ -95,7 +113,7 @@ Sources/RapShot/
   AppDelegate.swift, MenuBarController.swift   app shell + menu-bar menu
   Hotkey/        ⌘⇧4 registration + macOS shortcut swap
   Capture/       screencapture -i into memory, Screen Recording permission
-  Editor/        editor window, canvas, annotations, toolbar
+  Editor/        editor window, canvas, annotations, toolbar, text recognition
   Export/        flatten to PNG, clipboard, save
   Update/        update check (dist/latest.json), download, verify, install
 tools/make-art.swift   draws the app icon and DMG background

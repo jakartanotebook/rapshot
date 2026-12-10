@@ -9,6 +9,7 @@ protocol EditorToolbarDelegate: AnyObject {
     func toolbarRedo()
     func toolbarCopy()
     func toolbarSave()
+    func toolbarCopyAllText()
 }
 
 final class EditorToolbar: NSView {
@@ -18,6 +19,7 @@ final class EditorToolbar: NSView {
     private let sizes = NSSegmentedControl()
     private let arrowStyles = NSSegmentedControl()
     private var swatches: [ColorSwatch] = []
+    private var copyAllText: NSButton!
 
     init() {
         super.init(frame: .zero)
@@ -73,13 +75,17 @@ final class EditorToolbar: NSView {
         let save = textButton("Save…", symbol: "square.and.arrow.down", tip: "Save as PNG (⌘S)",
                               action: #selector(saveClicked))
 
+        copyAllText = textButton("Copy All Text", symbol: "doc.on.clipboard", tip: "Copy all text found in the image (⌘A)",
+                                 action: #selector(copyAllTextClicked))
+        copyAllText.isHidden = true
+
         let swatchStack = NSStackView(views: swatches)
         swatchStack.spacing = 4
 
         let spacer = NSView()
         spacer.setContentHuggingPriority(.init(1), for: .horizontal)
 
-        let stack = NSStackView(views: [tools, arrowStyles, separator(), swatchStack, separator(), sizes, spacer, undo, redo, separator(), copy, save])
+        let stack = NSStackView(views: [tools, arrowStyles, copyAllText, separator(), swatchStack, separator(), sizes, spacer, undo, redo, separator(), copy, save])
         stack.orientation = .horizontal
         stack.spacing = 8
         stack.edgeInsets = NSEdgeInsets(top: 0, left: 10, bottom: 0, right: 10)
@@ -92,7 +98,7 @@ final class EditorToolbar: NSView {
         ])
 
         // Keep keyboard focus on the canvas.
-        for v in [tools, arrowStyles, sizes, undo, redo, copy, save] as [NSControl] { v.refusesFirstResponder = true }
+        for v in [tools, arrowStyles, copyAllText, sizes, undo, redo, copy, save] as [NSControl] { v.refusesFirstResponder = true }
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -108,6 +114,11 @@ final class EditorToolbar: NSView {
     /// The arrow-style picker only shows while the arrow tool (or an arrow) is active.
     func setArrowStyleVisible(_ visible: Bool) {
         arrowStyles.isHidden = !visible
+    }
+
+    /// "Copy All Text" only shows while the Select Text tool is active.
+    func setTextActionsVisible(_ visible: Bool) {
+        copyAllText.isHidden = !visible
     }
 
     func select(color: NSColor, size: StrokeSize) {
@@ -138,6 +149,7 @@ final class EditorToolbar: NSView {
     @objc private func redoClicked() { delegate?.toolbarRedo() }
     @objc private func copyClicked() { delegate?.toolbarCopy() }
     @objc private func saveClicked() { delegate?.toolbarSave() }
+    @objc private func copyAllTextClicked() { delegate?.toolbarCopyAllText() }
 
     // MARK: Helpers
 

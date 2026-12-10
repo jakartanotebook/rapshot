@@ -2,6 +2,8 @@ import AppKit
 
 enum Tool: String, CaseIterable {
     case arrow, rect, text, highlight, pixelate, step
+    /// Select and copy text found in the capture (not an annotation).
+    case ocr
 
     var title: String {
         switch self {
@@ -11,6 +13,7 @@ enum Tool: String, CaseIterable {
         case .highlight: "Highlighter (H)"
         case .pixelate: "Pixelate (B)"
         case .step: "Numbered step (N)"
+        case .ocr: "Select text to copy (O)"
         }
     }
 
@@ -22,6 +25,7 @@ enum Tool: String, CaseIterable {
         case .highlight: "highlighter"
         case .pixelate: "checkerboard.rectangle"
         case .step: "1.circle"
+        case .ocr: "text.viewfinder"
         }
     }
 
@@ -33,6 +37,7 @@ enum Tool: String, CaseIterable {
         case .highlight: "h"
         case .pixelate: "b"
         case .step: "n"
+        case .ocr: "o"
         }
     }
 }

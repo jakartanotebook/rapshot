@@ -88,7 +88,14 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, Canvas
                                 height: visible.height * 0.85 - Self.toolbarHeight - 28)
         let pt = capture.pointSize
         let fit = min(1, (maxContent.width - pad) / pt.width, (maxContent.height - pad) / pt.height)
-        let contentSize = CGSize(width: max(window.minSize.width, (pt.width * fit + pad).rounded()),
+        // Wide enough for the toolbar in every tool, so it doesn't jump when switching.
+        let toolbarWidth = [true, false].map { arrowTool -> CGFloat in
+            toolbar.setArrowStyleVisible(arrowTool)
+            toolbar.setTextActionsVisible(!arrowTool)
+            return toolbar.fittingSize.width
+        }.max() ?? 0
+        updateToolControls()
+        let contentSize = CGSize(width: max(window.minSize.width, toolbarWidth.rounded(.up), (pt.width * fit + pad).rounded()),
                                  height: max(200, (pt.height * fit + pad).rounded()) + Self.toolbarHeight)
         window.setContentSize(contentSize)
         let frame = window.frame
@@ -116,13 +123,31 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, Canvas
     }
 
     func canvasRequestsCopyAndClose() {
+        // Selecting text: Esc closes with that text on the clipboard, not the image.
+        if let text = canvas.selectedText {
+            Exporter.copyText(text)
+            window?.close()
+            return
+        }
         guard copyToClipboard() else { return }
         window?.close()
     }
 
     /// ⌘C (when not editing text): copy and keep the editor open.
+    /// With text selected (Select Text tool) it copies the text instead.
     @objc func copy(_ sender: Any?) {
+        if let text = canvas.selectedText {
+            Exporter.copyText(text)
+            flashTitle(Self.copiedTextMessage(text))
+            return
+        }
         if copyToClipboard() { flashTitle("Copied to clipboard") }
+    }
+
+    private static func copiedTextMessage(_ text: String) -> String {
+        let lines = text.split(whereSeparator: \.isNewline).count
+        if lines <= 1, text.count <= 40 { return "Copied \u{201C}\(text)\u{201D}" }
+        return lines <= 1 ? "Copied \(text.count) characters" : "Copied \(lines) lines of text"
     }
 
     @objc func saveDocument(_ sender: Any?) {
@@ -175,7 +200,18 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, Canvas
 
     func canvasDidSelectTool(_ tool: Tool) {
         toolbar.select(tool: tool)
-        toolbar.setArrowStyleVisible(tool == .arrow)
+        updateToolControls()
+    }
+
+    func canvasDidSelectText(_ text: String) {
+        Exporter.copyText(text)
+        flashTitle(Self.copiedTextMessage(text))
+    }
+
+    /// Arrow styles show for the arrow tool, "Copy All Text" for Select Text.
+    private func updateToolControls() {
+        toolbar.setArrowStyleVisible(canvas.tool == .arrow)
+        toolbar.setTextActionsVisible(canvas.tool == .ocr)
     }
 
     func canvasSelectionChanged(_ annotation: Annotation?) {
@@ -184,7 +220,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, Canvas
             // not the size of whatever was selected last.
             canvas.size = Self.pickedSize
             toolbar.select(color: canvas.color, size: canvas.size)
-            toolbar.setArrowStyleVisible(canvas.tool == .arrow)
+            updateToolControls()
             return
         }
         // Reflect the selected annotation's style in the toolbar.
@@ -204,7 +240,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, Canvas
 
     func toolbarSelectedTool(_ tool: Tool) {
         canvas.tool = tool
-        toolbar.setArrowStyleVisible(tool == .arrow)
+        updateToolControls()
         window?.invalidateCursorRects(for: canvas)
         window?.makeFirstResponder(canvas)
     }
@@ -238,4 +274,8 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, Canvas
     func toolbarRedo() { window?.undoManager?.redo() }
     func toolbarCopy() { copy(nil) }
     func toolbarSave() { saveDocument(nil) }
+    func toolbarCopyAllText() {
+        canvas.selectAllText()
+        window?.makeFirstResponder(canvas)
+    }
 }

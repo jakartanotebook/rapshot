@@ -1,0 +1,2 @@
+• Copy text from a capture: press O (Select Text), drag across text and it's on your clipboard. ⌥-drag selects a block, double-click a word, ⌘A all text. Esc closes and keeps the text.
+• Text recognition runs on your Mac; nothing is uploaded.

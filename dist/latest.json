@@ -1,8 +1,8 @@
 {
-  "version": "1.2",
-  "build": "4",
-  "url": "https://github.com/jakartanotebook/rapshot/raw/main/dist/RapShot-1.2.dmg",
-  "sha256": "f2a71e76403ee5f5957ff1a76a325f46fa9e39ea3ab0f0df835661a6db3650c0",
+  "version": "1.3",
+  "build": "5",
+  "url": "https://github.com/jakartanotebook/rapshot/raw/main/dist/RapShot-1.3.dmg",
+  "sha256": "97338bd3d78b010727c866d2da11c8a35317d7b0b967891655fd4c825117bd6a",
   "minimumSystemVersion": "14.0",
-  "notes": "• Edit any image from Finder: right-click › Open With › RapShot (or drop images on the RapShot icon). The original is never changed; ⌘S suggests saving a copy next to it.\n• Photos taken with a phone open the right way up."
+  "notes": "• Copy text from a capture: press O (Select Text), drag across text and it's on your clipboard. ⌥-drag selects a block, double-click a word, ⌘A all text. Esc closes and keeps the text.\n• Text recognition runs on your Mac; nothing is uploaded."
 }

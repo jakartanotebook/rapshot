@@ -125,7 +125,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         } catch {
             let alert = NSAlert(error: error)
             alert.messageText = "Couldn't change Launch at Login"
-            NSApp.activate()
+            Focus.activateApp()
             alert.runModal()
         }
         refresh()

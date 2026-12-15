@@ -94,7 +94,7 @@ final class Updater {
         alert.addButton(withTitle: "Update Now")
         alert.addButton(withTitle: "Later")
         alert.addButton(withTitle: "Skip This Version")
-        NSApp.activate()
+        Focus.activateApp()
         switch alert.runModal() {
         case .alertFirstButtonReturn:
             install(manifest)
@@ -149,7 +149,7 @@ final class Updater {
         let alert = NSAlert()
         alert.messageText = title
         alert.informativeText = info
-        NSApp.activate()
+        Focus.activateApp()
         alert.runModal()
     }
 
@@ -160,7 +160,7 @@ final class Updater {
         alert.informativeText = error.localizedDescription
         alert.addButton(withTitle: "OK")
         if manifest != nil { alert.addButton(withTitle: "Download Manually") }
-        NSApp.activate()
+        Focus.activateApp()
         if alert.runModal() == .alertSecondButtonReturn, let url = manifest?.url {
             NSWorkspace.shared.open(url)
         }
@@ -187,7 +187,7 @@ final class Updater {
         spinner.widthAnchor.constraint(equalToConstant: 280).isActive = true
         panel.contentView = stack
         panel.center()
-        NSApp.activate()
+        Focus.activateApp()
         panel.makeKeyAndOrderFront(nil)
         progressPanel = panel
     }

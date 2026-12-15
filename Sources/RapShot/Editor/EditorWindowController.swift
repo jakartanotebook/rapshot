@@ -104,7 +104,31 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, Canvas
 
     func present() {
         guard let window else { return }
-        NSApp.activate()
+        bringToFront(window)
+
+        // When the capture overlay closes, macOS can hand focus back to the app you
+        // were in just after the editor took it. Check a few times in the first
+        // second and take it back, until you click or type in the editor.
+        var used = false
+        let monitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .keyDown]) { event in
+            if event.window === window { used = true }
+            return event
+        }
+        let delays: [TimeInterval] = [0.1, 0.25, 0.5, 0.8, 1.2]
+        for (attempt, delay) in delays.enumerated() {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self, weak window] in
+                if attempt == delays.count - 1, let monitor { NSEvent.removeMonitor(monitor) }
+                guard let self, let window, window.isVisible, !used,
+                      !(NSApp.isActive && window.isKeyWindow) else { return }
+                NSLog("RapShot: editor lost focus to %@, taking it back (try %d)",
+                      NSWorkspace.shared.frontmostApplication?.localizedName ?? "?", attempt + 1)
+                self.bringToFront(window)
+            }
+        }
+    }
+
+    private func bringToFront(_ window: NSWindow) {
+        Focus.activateApp()
         window.makeKeyAndOrderFront(nil)
         window.orderFrontRegardless()
         window.makeFirstResponder(canvas)

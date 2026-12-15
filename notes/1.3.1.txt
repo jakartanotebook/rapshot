@@ -1,0 +1,2 @@
+• The editor now always gets keyboard focus after a capture, so Esc and the tool keys work straight away without clicking the window first.
+• Update prompts and the Screen Recording alert no longer open behind other windows.

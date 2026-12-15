@@ -1,8 +1,8 @@
 {
-  "version": "1.3",
-  "build": "5",
-  "url": "https://github.com/jakartanotebook/rapshot/raw/main/dist/RapShot-1.3.dmg",
-  "sha256": "97338bd3d78b010727c866d2da11c8a35317d7b0b967891655fd4c825117bd6a",
+  "version": "1.3.1",
+  "build": "6",
+  "url": "https://github.com/jakartanotebook/rapshot/raw/main/dist/RapShot-1.3.1.dmg",
+  "sha256": "e42d0a814b3cc1186984df3e618ea5c7edac2d9f7613a3b88c4eb909512e1529",
   "minimumSystemVersion": "14.0",
-  "notes": "• Copy text from a capture: press O (Select Text), drag across text and it's on your clipboard. ⌥-drag selects a block, double-click a word, ⌘A all text. Esc closes and keeps the text.\n• Text recognition runs on your Mac; nothing is uploaded."
+  "notes": "• The editor now always gets keyboard focus after a capture, so Esc and the tool keys work straight away without clicking the window first.\n• Update prompts and the Screen Recording alert no longer open behind other windows."
 }

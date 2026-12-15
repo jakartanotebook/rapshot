@@ -26,7 +26,7 @@ enum Permissions {
         alert.addButton(withTitle: "Open System Settings")
         alert.addButton(withTitle: "Restart RapShot")
         alert.addButton(withTitle: "Cancel")
-        NSApp.activate()
+        Focus.activateApp()
         switch alert.runModal() {
         case .alertFirstButtonReturn:
             CGRequestScreenCaptureAccess()
